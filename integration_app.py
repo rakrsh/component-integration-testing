@@ -5,6 +5,8 @@ import dash_openlayers as dol
 from dash import Input, Output, html
 from dash_echartsx import DashEChartsX
 from dash_file_uploader import FileUploader, UploaderConfig, configure_uploader
+from dash_downloader import DownloadManager, Downloader, DownloaderConfig
+from dash_downloader.adapters.flask import create_blueprint
 from flask import Request
 
 
@@ -24,6 +26,18 @@ def create_app(storage_root: Path) -> dash.Dash:
         app,
         UploaderConfig(storage_root=storage_root, authorizer=_authorize_upload),
     )
+    download_root = storage_root.parent / "downloads"
+    download_root.mkdir(parents=True, exist_ok=True)
+    (download_root / "report.txt").write_text(
+        "component,integration\nDash,working\n",
+        encoding="utf-8",
+    )
+    downloads = DownloadManager(
+        DownloaderConfig(secret_key="integration-test-secret-key-at-least-32-bytes"),
+        local_root=download_root,
+    )
+    app.server.register_blueprint(create_blueprint(downloads))
+    app.downloads = downloads
 
     app.layout = html.Main(
         [
@@ -73,6 +87,9 @@ def create_app(storage_root: Path) -> dash.Dash:
                 style={"height": "320px"},
             ),
             html.Div(id="map-click-summary"),
+            html.Button("Download report", id="download-button"),
+            Downloader(id="downloader", mode="stream"),
+            html.Div(id="download-status-summary"),
         ]
     )
 
@@ -98,5 +115,21 @@ def create_app(storage_root: Path) -> dash.Dash:
         return event.get("feature", {}).get("properties", {}).get(
             "name", "No map click"
         ) if event else "No map click"
+
+    @app.callback(
+        Output("downloader", "download"),
+        Input("download-button", "n_clicks"),
+        prevent_initial_call=True,
+    )
+    def prepare_download(_: int) -> dict:
+        return downloads.stream_file("report.txt", filename="report.txt")
+
+    @app.callback(
+        Output("download-status-summary", "children"),
+        Input("downloader", "status"),
+        Input("downloader", "effective_mode"),
+    )
+    def summarize_download(status: str | None, mode: str | None) -> str:
+        return f"{status or 'idle'}:{mode or 'none'}"
 
     return app
