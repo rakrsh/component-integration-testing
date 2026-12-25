@@ -1,18 +1,33 @@
-name: Latest component integration
+name: Component Integration Test Suite
 
 on:
   push:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: "17 0,12 * * *"
+    - cron: "17 0,8,16 * * *"
 
 permissions:
   contents: read
 
 jobs:
-  integration:
+  test:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: File uploader isolated
+            suite: tests/test_uploader_integration.py
+          - name: ECharts isolated
+            suite: tests/test_echarts_integration.py
+          - name: OpenLayers isolated
+            suite: tests/test_openlayers_integration.py
+          - name: Downloader isolated
+            suite: tests/test_downloader_integration.py
+          - name: Combined integration
+            suite: tests/test_component_integration.py
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,6 +41,6 @@ jobs:
         run: python -m playwright install --with-deps chromium
       - name: Report installed component versions
         run: |
-          python -c "from importlib.metadata import version; print('\n'.join(f'{name}=={version(name)}' for name in ('dash-file-uploader', 'dash-echartsx', 'dash-openlayers')))"
-      - name: Run integration tests
-        run: python -m pytest
+          python -c "from importlib.metadata import version; print('\n'.join(f'{name}=={version(name)}' for name in ('dash-file-uploader', 'dash-echartsx', 'dash-openlayers', 'dash-downloader')))"
+      - name: Run ${{ matrix.name }} suite
+        run: python -m pytest ${{ matrix.suite }}
