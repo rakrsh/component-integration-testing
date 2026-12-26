@@ -2,5 +2,6 @@ dash-file-uploader
 dash-echartsx
 dash-openlayers
 dash-downloader
+dash-streams
 pytest
 playwright

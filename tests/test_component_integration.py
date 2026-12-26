@@ -57,11 +57,18 @@ def test_all_components_serialize_in_one_dash_layout(
         for node in _walk_layout(response.get_json())
         if node.get("props", {}).get("id")
     }
-    assert {"uploader", "chart", "map", "sample-features", "downloader"} <= components.keys()
+    assert {
+        "uploader",
+        "chart",
+        "map",
+        "sample-features",
+        "downloader",
+        "stream",
+    } <= components.keys()
     assert components["chart"]["props"]["option"]["series"][0]["data"] == [1, 2]
     assert components["map"]["props"]["center"] == [0, 0]
     assert len(components["uploader"]["props"]["acceptedFileTypes"]) == 1
-    assert len(app.callback_map) == 5
+    assert len(app.callback_map) == 6
 
 
 def test_component_bundles_are_included_and_served(
@@ -71,7 +78,13 @@ def test_component_bundles_are_included_and_served(
     assert page.status_code == 200
 
     script_urls = re.findall(r'<script[^>]+src="([^"]+)"', page.get_data(as_text=True))
-    for package in ("dash_file_uploader", "dash_echartsx", "dash_openlayers", "dash_downloader"):
+    for package in (
+        "dash_file_uploader",
+        "dash_echartsx",
+        "dash_openlayers",
+        "dash_downloader",
+        "dash_streams",
+    ):
         package_scripts = [
             url for url in script_urls if f"/{package}/" in url
         ]
@@ -99,6 +112,7 @@ def test_all_components_mount_without_browser_errors(app: Dash) -> None:
                 page.locator("#chart canvas").wait_for()
                 page.locator("#map .ol-viewport").wait_for()
                 page.locator("#download-button").wait_for()
+                page.locator("#stream").wait_for()
                 assert errors == []
             finally:
                 browser.close()

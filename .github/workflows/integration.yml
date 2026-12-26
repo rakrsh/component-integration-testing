@@ -26,6 +26,8 @@ jobs:
             suite: tests/test_openlayers_integration.py
           - name: Downloader isolated
             suite: tests/test_downloader_integration.py
+          - name: Streams isolated
+            suite: tests/test_streams_integration.py
           - name: Combined integration
             suite: tests/test_component_integration.py
     steps:
@@ -41,6 +43,6 @@ jobs:
         run: python -m playwright install --with-deps chromium
       - name: Report installed component versions
         run: |
-          python -c "from importlib.metadata import version; print('\n'.join(f'{name}=={version(name)}' for name in ('dash-file-uploader', 'dash-echartsx', 'dash-openlayers', 'dash-downloader')))"
+          python -c "from importlib.metadata import version; print('\n'.join(f'{name}=={version(name)}' for name in ('dash-file-uploader', 'dash-echartsx', 'dash-openlayers', 'dash-downloader', 'dash-streams')))"
       - name: Run ${{ matrix.name }} suite
         run: python -m pytest ${{ matrix.suite }}
