@@ -7,7 +7,8 @@ from dash_echartsx import DashEChartsX
 from dash_file_uploader import FileUploader, UploaderConfig, configure_uploader
 from dash_downloader import DownloadManager, Downloader, DownloaderConfig
 from dash_downloader.adapters.flask import create_blueprint
-from flask import Request
+from dash_streams import LogStream, SseEvent, format_sse
+from flask import Request, Response
 
 
 def _authorize_upload(
@@ -22,6 +23,23 @@ def _authorize_upload(
 
 def create_app(storage_root: Path) -> dash.Dash:
     app = dash.Dash(__name__)
+    @app.server.get("/streams/events")
+    def stream_events() -> Response:
+        def generate():
+            for index in range(3):
+                yield format_sse(
+                    SseEvent(
+                        id=str(index + 1),
+                        event="log",
+                        data={
+                            "severity": "INFO",
+                            "message": f"Integration event {index + 1}",
+                        },
+                    )
+                )
+
+        return Response(generate(), mimetype="text/event-stream")
+
     configure_uploader(
         app,
         UploaderConfig(storage_root=storage_root, authorizer=_authorize_upload),
@@ -90,6 +108,15 @@ def create_app(storage_root: Path) -> dash.Dash:
             html.Button("Download report", id="download-button"),
             Downloader(id="downloader", mode="stream"),
             html.Div(id="download-status-summary"),
+            LogStream(
+                id="stream",
+                url="/streams/events",
+                format="ndjson",
+                max_items=100,
+                throttle_ms=100,
+                height="240px",
+            ),
+            html.Div(id="stream-status-summary"),
         ]
     )
 
@@ -131,5 +158,14 @@ def create_app(storage_root: Path) -> dash.Dash:
     )
     def summarize_download(status: str | None, mode: str | None) -> str:
         return f"{status or 'idle'}:{mode or 'none'}"
+
+    @app.callback(
+        Output("stream-status-summary", "children"),
+        Input("stream", "status"),
+        Input("stream", "stats"),
+    )
+    def summarize_stream(status: str | None, stats: dict | None) -> str:
+        received = (stats or {}).get("received", 0)
+        return f"{status or 'idle'}:{received} received"
 
     return app
